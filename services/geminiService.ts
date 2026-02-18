@@ -2,9 +2,8 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { ProductEvaluation, PriceComparison, PriceHistory } from "../types";
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-
 export async function evaluateProduct(productName: string): Promise<ProductEvaluation> {
+  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
   const model = "gemini-3-pro-preview";
   
   const prompt = `You are an AI Product Intelligence and Trust Evaluation System. 
@@ -83,6 +82,7 @@ Framework Rules:
 }
 
 export async function getProductPrices(productName: string): Promise<PriceComparison> {
+  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
   const model = "gemini-3-pro-preview";
   
   const prompt = `Find current prices and store links for "${productName}" at major retailers like Amazon, Best Buy, Walmart, Target, or manufacturer stores. 
@@ -122,6 +122,7 @@ export async function getProductPrices(productName: string): Promise<PriceCompar
 }
 
 export async function getProductPriceHistory(productName: string): Promise<PriceHistory> {
+  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
   const model = "gemini-3-pro-preview";
 
   const prompt = `Analyze historical price trends for "${productName}" over the last 6-12 months. 

@@ -5,11 +5,18 @@ import ResultDisplay from './components/ResultDisplay';
 import { evaluateProduct } from './services/geminiService';
 import { AnalysisState, ProductEvaluation } from './types';
 
-// Extend Window interface for SpeechRecognition
+// Extend Window interface for SpeechRecognition and AI Studio Key Selection
 declare global {
+  // Define AIStudio interface to match environmental requirements
+  interface AIStudio {
+    hasSelectedApiKey: () => Promise<boolean>;
+    openSelectKey: () => Promise<void>;
+  }
   interface Window {
     webkitSpeechRecognition: any;
     SpeechRecognition: any;
+    // Use the AIStudio interface to satisfy TypeScript's requirement for consistent declarations
+    aistudio: AIStudio;
   }
 }
 
@@ -153,6 +160,16 @@ const App: React.FC = () => {
     setHistory([]);
   };
 
+  const handleConnectKey = async () => {
+    try {
+      await window.aistudio.openSelectKey();
+      // Assume success and clear error
+      setAnalysis(prev => ({ ...prev, error: null }));
+    } catch (err) {
+      console.error("Failed to open key selector", err);
+    }
+  };
+
   const handleSearchProcess = async (searchQuery: string) => {
     const error = validateQuery(searchQuery);
     if (error) {
@@ -171,13 +188,26 @@ const App: React.FC = () => {
       const result = await evaluateProduct(searchQuery.trim());
       setAnalysis({ loading: false, error: null, result });
       addToHistory(result);
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      const errorMsg = err?.message || String(err);
+      const isQuotaError = errorMsg.includes("429") || errorMsg.includes("quota") || errorMsg.includes("RESOURCE_EXHAUSTED");
+      
+      // Handle the specific "Requested entity was not found" error by resetting key selection
+      const isKeyError = errorMsg.includes("Requested entity was not found.");
+      
       setAnalysis({ 
         loading: false, 
-        error: "Engine evaluation failed. Please verify the product name and try again.", 
+        error: (isQuotaError || isKeyError)
+          ? "The intelligence engine requires a valid project with billing. Please connect your own Google AI Studio API key to continue." 
+          : "Engine evaluation failed. Please verify the product name and try again.", 
         result: null 
       });
+
+      if (isKeyError) {
+        // Prompt user to select a key again via openSelectKey
+        handleConnectKey();
+      }
     }
   };
 
@@ -380,13 +410,34 @@ const App: React.FC = () => {
 
         {/* Error State */}
         {analysis.error && (
-          <div className="max-w-2xl mx-auto bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-900/50 rounded-2xl p-8 flex items-center gap-4 text-red-700 dark:text-red-400">
-            <svg className="w-8 h-8 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-            <div>
-              <h3 className="font-bold text-lg">Evaluation Aborted</h3>
-              <p>{analysis.error}</p>
+          <div className="max-w-2xl mx-auto bg-rose-50 dark:bg-rose-900/10 border border-rose-200 dark:border-rose-900/50 rounded-2xl p-8 flex flex-col md:flex-row items-center gap-6 animate-in zoom-in duration-300">
+            <div className="w-16 h-16 bg-rose-100 dark:bg-rose-900/30 rounded-full flex items-center justify-center flex-shrink-0 text-rose-600 dark:text-rose-400">
+              <svg className="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+            </div>
+            <div className="flex-grow text-center md:text-left">
+              <h3 className="font-bold text-xl text-slate-900 dark:text-white mb-2">Evaluation Aborted</h3>
+              <p className="text-slate-600 dark:text-slate-400 mb-6">{analysis.error}</p>
+              
+              {(analysis.error.includes("capacity") || analysis.error.includes("API key")) && (
+                <div className="flex flex-col sm:flex-row gap-3 justify-center md:justify-start">
+                  <button 
+                    onClick={handleConnectKey}
+                    className="px-6 py-3 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-200 dark:shadow-none active:scale-95"
+                  >
+                    Connect Personal API Key
+                  </button>
+                  <a 
+                    href="https://ai.google.dev/gemini-api/docs/billing" 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="px-6 py-3 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all text-sm flex items-center justify-center"
+                  >
+                    Billing Info
+                  </a>
+                </div>
+              )}
             </div>
           </div>
         )}
