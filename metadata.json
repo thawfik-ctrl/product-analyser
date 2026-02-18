@@ -1,0 +1,7 @@
+{
+  "name": "Copy of TrustScan AI - Product Intelligence System",
+  "description": "An advanced AI-powered product evaluation system that logically assesses hardware and software based on five key trust pillars, providing balanced scores and recommendations.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}
