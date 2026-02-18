@@ -38,6 +38,15 @@ export interface ProductEvaluation {
   weaknesses: string[];
   whoShouldBuy: string;
   whoShouldAvoid: string;
+  socialProof: {
+    reviewSentiment: string;
+    sentimentBreakdown: {
+      positive: number;
+      neutral: number;
+      negative: number;
+    };
+    usageMetric: string;
+  };
 }
 
 export interface AnalysisState {

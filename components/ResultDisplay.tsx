@@ -59,6 +59,13 @@ const ResultDisplay: React.FC<ResultDisplayProps> = ({ data, isDarkMode }) => {
     return "text-red-600 dark:text-red-400";
   };
 
+  const getSentimentStyles = (sentiment: string) => {
+    const s = sentiment.toLowerCase();
+    if (s.includes('positive') || s.includes('excellent')) return "text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 dark:text-emerald-400";
+    if (s.includes('mixed')) return "text-amber-600 bg-amber-50 dark:bg-amber-900/20 dark:text-amber-400";
+    return "text-rose-600 bg-rose-50 dark:bg-rose-900/20 dark:text-rose-400";
+  };
+
   const handleShare = async () => {
     const json = JSON.stringify(data);
     const encodedData = btoa(unescape(encodeURIComponent(json)));
@@ -96,6 +103,13 @@ const ResultDisplay: React.FC<ResultDisplayProps> = ({ data, isDarkMode }) => {
     if (!priceData) return [];
     return [...priceData.offers].sort((a, b) => parsePrice(a.price) - parsePrice(b.price));
   }, [priceData]);
+
+  // Calculate historical baseline if available
+  const historicalBaseline = useMemo(() => {
+    if (!historyData || historyData.points.length === 0) return null;
+    const total = historyData.points.reduce((sum, p) => sum + p.price, 0);
+    return total / historyData.points.length;
+  }, [historyData]);
 
   const getCategorizedError = (err: any): ErrorDetails => {
     const msg = err?.message || String(err);
@@ -256,40 +270,101 @@ const ResultDisplay: React.FC<ResultDisplayProps> = ({ data, isDarkMode }) => {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Pillar Scores Visualization */}
-        <div className="lg:col-span-1 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 overflow-hidden">
-          <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-6 flex items-center">
-            <svg className="w-5 h-5 mr-2 text-indigo-500 dark:text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-            </svg>
-            Trust Pillar Radar
-          </h3>
-          <div className={`transition-all duration-1000 ${animateProgress ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-90 translate-y-4'}`}>
-            <ScoreChart scores={data.scores} isDarkMode={isDarkMode} />
-          </div>
-          
-          <div className="mt-6 space-y-4">
-            {(Object.entries(data.scores) as [string, number][]).map(([key, val], idx) => (
-              <div key={key} className="flex flex-col gap-1.5">
-                <div className="flex justify-between items-center text-xs">
-                   <span className="capitalize font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{key.replace(/([A-Z])/g, ' $1')}</span>
-                   <span className={`font-black text-sm transition-opacity duration-500 ${animateProgress ? 'opacity-100' : 'opacity-0'}`} style={{ transitionDelay: `${idx * 150}ms` }}>
-                    {val}/10
-                  </span>
+        <div className="lg:col-span-1 space-y-6">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 overflow-hidden">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-6 flex items-center">
+              <svg className="w-5 h-5 mr-2 text-indigo-500 dark:text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+              </svg>
+              Trust Pillar Radar
+            </h3>
+            <div className={`transition-all duration-1000 ${animateProgress ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-90 translate-y-4'}`}>
+              <ScoreChart scores={data.scores} isDarkMode={isDarkMode} />
+            </div>
+            
+            <div className="mt-6 space-y-4">
+              {(Object.entries(data.scores) as [string, number][]).map(([key, val], idx) => (
+                <div key={key} className="flex flex-col gap-1.5">
+                  <div className="flex justify-between items-center text-xs">
+                    <span className="capitalize font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{key.replace(/([A-Z])/g, ' $1')}</span>
+                    <span className={`font-black text-sm transition-opacity duration-500 ${animateProgress ? 'opacity-100' : 'opacity-0'}`} style={{ transitionDelay: `${idx * 150}ms` }}>
+                      {val}/10
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="flex-grow h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden shadow-inner">
+                      <div 
+                        className="h-full bg-gradient-to-r from-indigo-500 to-indigo-400 dark:from-indigo-600 dark:to-indigo-400 shadow-sm" 
+                        style={{ 
+                          width: animateProgress ? `${val * 10}%` : '0%',
+                          transition: 'width 1.8s cubic-bezier(0.16, 1, 0.3, 1)',
+                          transitionDelay: `${idx * 120}ms`
+                        }}
+                      />
+                    </div>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <div className="flex-grow h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden shadow-inner">
-                    <div 
-                      className="h-full bg-gradient-to-r from-indigo-500 to-indigo-400 dark:from-indigo-600 dark:to-indigo-400 shadow-sm" 
-                      style={{ 
-                        width: animateProgress ? `${val * 10}%` : '0%',
-                        transition: 'width 1.8s cubic-bezier(0.16, 1, 0.3, 1)',
-                        transitionDelay: `${idx * 120}ms`
-                      }}
-                    />
+              ))}
+            </div>
+          </div>
+
+          {/* Social Proof Section */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4 flex items-center">
+              <svg className="w-5 h-5 mr-2 text-rose-500 dark:text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+              </svg>
+              Social Proof
+            </h3>
+            
+            <div className="space-y-4">
+              <div className={`p-4 rounded-xl border border-slate-100 dark:border-slate-800 transition-all duration-700 ${animateProgress ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`} style={{ transitionDelay: '300ms' }}>
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">Review Sentiment</span>
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className={`px-3 py-1 rounded-full text-xs font-bold ${getSentimentStyles(data.socialProof.reviewSentiment)}`}>
+                      {data.socialProof.reviewSentiment}
+                    </div>
+                  </div>
+                  
+                  {/* Sentiment Meter */}
+                  <div className="space-y-2">
+                    <div className="h-3 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex shadow-inner">
+                      <div 
+                        className="h-full bg-emerald-500 transition-all duration-1000 ease-out" 
+                        style={{ width: animateProgress ? `${data.socialProof.sentimentBreakdown.positive}%` : '0%' }}
+                        title={`Positive: ${data.socialProof.sentimentBreakdown.positive}%`}
+                      />
+                      <div 
+                        className="h-full bg-amber-400 transition-all duration-1000 ease-out" 
+                        style={{ width: animateProgress ? `${data.socialProof.sentimentBreakdown.neutral}%` : '0%' }}
+                        title={`Neutral: ${data.socialProof.sentimentBreakdown.neutral}%`}
+                      />
+                      <div 
+                        className="h-full bg-rose-500 transition-all duration-1000 ease-out" 
+                        style={{ width: animateProgress ? `${data.socialProof.sentimentBreakdown.negative}%` : '0%' }}
+                        title={`Negative: ${data.socialProof.sentimentBreakdown.negative}%`}
+                      />
+                    </div>
+                    <div className="flex justify-between text-[9px] font-black uppercase tracking-tighter">
+                      <span className="text-emerald-600 dark:text-emerald-400">{data.socialProof.sentimentBreakdown.positive}% Pos</span>
+                      <span className="text-amber-600 dark:text-amber-400">{data.socialProof.sentimentBreakdown.neutral}% Neu</span>
+                      <span className="text-rose-600 dark:text-rose-400">{data.socialProof.sentimentBreakdown.negative}% Neg</span>
+                    </div>
                   </div>
                 </div>
               </div>
-            ))}
+
+              <div className={`p-4 rounded-xl border border-slate-100 dark:border-slate-800 transition-all duration-700 ${animateProgress ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`} style={{ transitionDelay: '450ms' }}>
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">Community Reach</span>
+                <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                  <svg className="w-4 h-4 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                  </svg>
+                  <span className="text-sm font-bold">{data.socialProof.usageMetric}</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -373,6 +448,10 @@ const ResultDisplay: React.FC<ResultDisplayProps> = ({ data, isDarkMode }) => {
                 <div className="grid grid-cols-1 gap-3">
                   {sortedOffers.map((offer, i) => {
                     const isBestDeal = i === 0;
+                    const currentPriceNum = parsePrice(offer.price);
+                    // Flag significant drop if at least 15% lower than historical baseline
+                    const isSignificantDrop = historicalBaseline && currentPriceNum <= (historicalBaseline * 0.85);
+
                     return (
                       <a 
                         key={`${offer.retailer}-${i}`}
@@ -382,35 +461,50 @@ const ResultDisplay: React.FC<ResultDisplayProps> = ({ data, isDarkMode }) => {
                         className={`flex items-center justify-between p-4 rounded-xl border transition-all group relative overflow-hidden ${
                           isBestDeal 
                             ? 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-500 dark:border-emerald-500/50 shadow-lg shadow-emerald-500/10 scale-[1.02] z-10' 
+                            : isSignificantDrop
+                            ? 'bg-indigo-50 dark:bg-indigo-900/10 border-indigo-400 dark:border-indigo-700/50 shadow-md scale-[1.01]'
                             : 'bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-800'
                         }`}
                       >
-                        {isBestDeal && (
-                          <div className="absolute top-0 right-0">
-                            <div className="bg-emerald-500 text-white text-[10px] font-black px-3 py-1 rounded-bl-lg uppercase tracking-tighter">
+                        <div className="absolute top-0 right-0 flex">
+                          {isSignificantDrop && (
+                            <div className="bg-indigo-600 text-white text-[10px] font-black px-3 py-1 rounded-bl-lg uppercase tracking-tighter flex items-center gap-1 animate-pulse">
+                              <svg className="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 20 20">
+                                <path fillRule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clipRule="evenodd" />
+                              </svg>
+                              Significant Drop
+                            </div>
+                          )}
+                          {isBestDeal && (
+                            <div className={`bg-emerald-500 text-white text-[10px] font-black px-3 py-1 uppercase tracking-tighter ${isSignificantDrop ? 'rounded-bl-none' : 'rounded-bl-lg'}`}>
                               Best Deal
                             </div>
-                          </div>
-                        )}
+                          )}
+                        </div>
+                        
                         <div className="flex items-center gap-3">
                           <div className={`w-10 h-10 rounded-xl flex items-center justify-center border transition-colors ${
                             isBestDeal 
                               ? 'bg-white dark:bg-slate-800 border-emerald-200 dark:border-emerald-800' 
+                              : isSignificantDrop
+                              ? 'bg-white dark:bg-slate-800 border-indigo-200 dark:border-indigo-800'
                               : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700'
                           }`}>
-                            <span className={`text-sm font-black ${isBestDeal ? 'text-emerald-600' : 'text-slate-400'}`}>
+                            <span className={`text-sm font-black ${isBestDeal ? 'text-emerald-600' : isSignificantDrop ? 'text-indigo-600' : 'text-slate-400'}`}>
                               {offer.retailer[0].toUpperCase()}
                             </span>
                           </div>
                           <span className="font-bold text-slate-800 dark:text-slate-200 leading-tight">{offer.retailer}</span>
                         </div>
-                        <div className="flex items-center gap-4">
-                          <span className={`text-xl font-black ${isBestDeal ? 'text-emerald-600' : 'text-slate-900 dark:text-slate-100'}`}>
+                        <div className="flex items-center gap-4 pt-2">
+                          <span className={`text-xl font-black ${isBestDeal ? 'text-emerald-600' : isSignificantDrop ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-900 dark:text-slate-100'}`}>
                             {offer.price}
                           </span>
                           <div className={`px-4 py-2 rounded-lg text-xs font-black transition-all ${
                             isBestDeal 
                               ? 'bg-emerald-600 text-white shadow-md group-hover:bg-emerald-700' 
+                              : isSignificantDrop
+                              ? 'bg-indigo-600 text-white shadow-md group-hover:bg-indigo-700'
                               : 'bg-white dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700 group-hover:text-emerald-600'
                           }`}>
                             Buy →

@@ -18,7 +18,8 @@ Framework Rules:
    Generate a descriptive title (max 8 words) summarizing the core logic. 
    Do NOT just use "Recommended". Instead, reflect pillar trade-offs.
 5. Do NOT assume negativity; be balanced and evidence-driven.
-6. Provide "detailedSpecifications" (technical specs, ingredients, or key hardware features).`;
+6. Provide "detailedSpecifications" (technical specs, ingredients, or key hardware features).
+7. Social Proof: Provide "reviewSentiment" (e.g., 'Overwhelmingly Positive', 'Mixed', 'Generally Negative'), "usageMetric" (approx usage), and a "sentimentBreakdown" (percentage of positive, neutral, and negative sentiment summing to 100).`;
 
   const response = await ai.models.generateContent({
     model: model,
@@ -48,12 +49,29 @@ Framework Rules:
           strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
           weaknesses: { type: Type.ARRAY, items: { type: Type.STRING } },
           whoShouldBuy: { type: Type.STRING },
-          whoShouldAvoid: { type: Type.STRING }
+          whoShouldAvoid: { type: Type.STRING },
+          socialProof: {
+            type: Type.OBJECT,
+            properties: {
+              reviewSentiment: { type: Type.STRING },
+              sentimentBreakdown: {
+                type: Type.OBJECT,
+                properties: {
+                  positive: { type: Type.NUMBER },
+                  neutral: { type: Type.NUMBER },
+                  negative: { type: Type.NUMBER }
+                },
+                required: ["positive", "neutral", "negative"]
+              },
+              usageMetric: { type: Type.STRING }
+            },
+            required: ["reviewSentiment", "sentimentBreakdown", "usageMetric"]
+          }
         },
         required: [
           "productName", "category", "scores", "finalTrustScore", 
           "recommendationLevel", "reasoning", "detailedSpecifications", "strengths", 
-          "weaknesses", "whoShouldBuy", "whoShouldAvoid"
+          "weaknesses", "whoShouldBuy", "whoShouldAvoid", "socialProof"
         ]
       }
     }
